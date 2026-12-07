@@ -42,10 +42,12 @@ class DatabaseConnection {
       } else if (error.message.includes('connection refused')) {
         console.error('🔗 Connection refused. Please check your network whitelist in MongoDB Atlas.');
       } else if (error.message.includes('ENOTFOUND')) {
-        console.error('🌍 DNS lookup failed. Please check your cluster URL.');
+        console.error('🌍 DNS lookup failed. Please check your cluster URL, or whether the Atlas cluster is paused.');
       }
-      
-      process.exit(1);
+
+      // Let the caller decide what to do: the server keeps running and retries,
+      // CLI scripts exit on their own.
+      throw error;
     }
   }
 

@@ -240,19 +240,28 @@ app.use('*', (req, res) => {
 const PORT = process.env.PORT || 5000;
 
 // Start local server only outside production
-if (!isProduction) {
+const DB_RETRY_MS = 30 * 1000;
+
+// Connect in the background and keep retrying, so a database outage
+// (e.g. a paused Atlas cluster) doesn't crash the whole server.
+function connectWithRetry() {
   initializeApp()
-    .then(() => {
-      server.listen(PORT, () => {
-        console.log(`Server running on port ${PORT}`);
-        console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
-        console.log(`Allowed origins: ${allowedOrigins.join(', ')}`);
-      });
-    })
+    .then(() => console.log('Application initialized'))
     .catch((error) => {
-      console.error('Failed to start server:', error);
-      process.exit(1);
+      console.error(
+        `Initialization failed (${error.message}). Retrying in ${DB_RETRY_MS / 1000}s...`
+      );
+      setTimeout(connectWithRetry, DB_RETRY_MS);
     });
+}
+
+if (!isProduction) {
+  server.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+    console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
+    console.log(`Allowed origins: ${allowedOrigins.join(', ')}`);
+    connectWithRetry();
+  });
 }
 
 // Export app for Vercel serverless
